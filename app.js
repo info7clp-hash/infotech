@@ -81,7 +81,7 @@ function friendlyAuthError(err) {
   if (code === 'invalid_credentials' || /Invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
   if (code === 'email_not_confirmed' || /Email not confirmed/i.test(m)) return 'Seu e-mail ainda não foi confirmado. Abra o link que enviamos para você.';
   if (code === 'signup_disabled' || /Signups not allowed/i.test(m)) return 'Novos cadastros estão desativados neste app.';
-  if (code === 'user_already_exists' || /already registered/i.test(m)) return 'Este e-mail já tem conta. Use "Entrar".';
+  if (code === 'user_already_exists' || code === 'email_exists' || /already registered/i.test(m)) return 'E-mail já usado. Já existe uma conta com este e-mail: entre com sua senha ou use "Esqueci minha senha".';
   if (code === 'weak_password' || /Password should/i.test(m)) return 'Senha fraca: use pelo menos 6 caracteres.';
   if (code === 'same_password') return 'A nova senha precisa ser diferente da anterior.';
   if (code === 'over_email_send_rate_limit' || /rate limit/i.test(m)) return 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
@@ -151,6 +151,7 @@ function setAuthMode(mode) {
   $('authPassField').hidden = !m.pass;
   pass.required = m.pass;
   pass.value = '';
+  setPasswordVisible(false);
   if (m.pass) { $('authPassLabel').textContent = m.passLabel; pass.autocomplete = m.ac; }
   $('authSwitch').hidden = !m.sw;
   if (m.sw) $('authSwitch').textContent = m.sw;
@@ -166,7 +167,20 @@ function showConfigProblem(text) {
   $('authConfigDetail').textContent = text;
 }
 
-$('authSwitch').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'signup' : 'login'));
+function setPasswordVisible(show) {
+  const eye = $('authPassEye');
+  $('authPassword').type = show ? 'text' : 'password';
+  eye.setAttribute('aria-pressed', String(show));
+  eye.title = show ? 'Esconder senha' : 'Mostrar senha';
+  eye.setAttribute('aria-label', eye.title);
+}
+$('authPassEye').addEventListener('click', () => {
+  const input = $('authPassword');
+  setPasswordVisible(input.type === 'password');
+  input.focus();
+});
+
+$('authSwitch').addEventListener('click',() => setAuthMode(authMode === 'login' ? 'signup' : 'login'));
 $('authForgot').addEventListener('click', () => setAuthMode('forgot'));
 
 $('authForm').addEventListener('submit', async e => {
@@ -184,6 +198,14 @@ $('authForm').addEventListener('submit', async e => {
     } else if (authMode === 'signup') {
       const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: appUrl() } });
       if (error) throw error;
+      // E-mail já cadastrado: por segurança o Supabase não devolve erro, mas a
+      // resposta vem sem nenhuma identidade e nenhuma conta nova é criada.
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setAuthMode('login');
+        $('authEmail').value = email;
+        authMsg('E-mail já usado. Já existe uma conta com este e-mail: entre com sua senha ou use "Esqueci minha senha".', 'error');
+        return;
+      }
       if (!data.session) {
         setAuthMode('login');
         $('authEmail').value = email;
@@ -212,6 +234,7 @@ $('authForm').addEventListener('submit', async e => {
 function enterApp() {
   document.body.classList.remove('logged-out');
   $('statusWho').textContent = (session && session.user && session.user.email) || '';
+  $('menuUser').textContent = $('statusWho').textContent;
   subscribeRealtime();
   loadYear();
 }
@@ -222,6 +245,7 @@ function leaveApp() {
   loadedYear = null;
   selectedMonth = null;
   document.body.classList.remove('month-view');
+  setMenu(false);
   if (dialog.open) dialog.close();
   render();
   document.body.classList.add('logged-out');
@@ -395,6 +419,25 @@ async function removeTx(id) {
 }
 
 /* ---------------- Navegação ---------------- */
+// Menu do topo no celular (☰)
+function setMenu(open) {
+  document.body.classList.toggle('menu-open', open);
+  $('menuToggle').setAttribute('aria-expanded', String(open));
+  $('menuToggle').setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
+}
+function toggleMenu() { setMenu(!document.body.classList.contains('menu-open')); }
+document.addEventListener('click', e => {
+  if (!document.body.classList.contains('menu-open')) return;
+  if (e.target.closest('#menuToggle')) return;
+  if (!e.target.closest('#headerActions') || e.target.closest('button')) setMenu(false);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+
+function stepYear(delta) {
+  $('year').value = currentYear() + delta;
+  loadYear();
+}
+
 function openMonthView(month) { selectedMonth = month; document.body.classList.add('month-view'); render(); window.scrollTo(0, 0); }
 function closeMonthView() { selectedMonth = null; document.body.classList.remove('month-view'); render(); window.scrollTo(0, 0); }
 function showView(view) {

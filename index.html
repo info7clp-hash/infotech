@@ -2,14 +2,17 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanças">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#626d77">
 <title>Controle Financeiro</title>
 <link rel="icon" type="image/png" href="assets/logo-info7.png">
 <link rel="apple-touch-icon" href="assets/icone-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body class="logged-out">
 
@@ -27,7 +30,16 @@
         <h2 id="authTitle">Entrar</h2>
         <p class="hint" id="authHint">Use seu e-mail e senha para ver suas finanças.</p>
         <label class="field"><span>E-mail</span><input id="authEmail" type="email" autocomplete="username" required></label>
-        <label class="field" id="authPassField"><span id="authPassLabel">Senha</span><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required></label>
+        <div class="field" id="authPassField">
+          <label for="authPassword"><span id="authPassLabel">Senha</span></label>
+          <div class="pass-wrap">
+            <input id="authPassword" type="password" autocomplete="current-password" minlength="6" required>
+            <button type="button" class="pass-eye" id="authPassEye" aria-label="Mostrar senha" title="Mostrar senha" aria-pressed="false">
+              <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>
+              <svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 4.5C18.5 4.5 22.5 12 22.5 12a17.6 17.6 0 0 1-3.3 4.2M6.6 6.6C3.4 8.6 1.5 12 1.5 12S5.5 19.5 12 19.5a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3.2 3.2 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+        </div>
         <button class="btn primary" type="submit" id="authSubmit">Entrar</button>
         <div class="auth-links">
           <button type="button" class="linkbtn" id="authSwitch">Criar minha conta</button>
@@ -53,7 +65,11 @@
 <!-- ===== App ===== -->
 <header>
   <div class="brand-title"><img class="app-logo" src="assets/logo-info7.png" alt="Logo Info7"><div><h1>CONTROLE FINANCEIRO</h1><p>Entradas, saídas e saldo mensal em um só lugar</p></div></div>
-  <div class="actions">
+  <button class="menu-btn" id="menuToggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="headerActions" onclick="toggleMenu()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <div class="actions" id="headerActions">
+    <span class="menu-user" id="menuUser"></span>
     <button class="btn" id="themeToggle" onclick="toggleTheme()">🌙 Tema escuro</button>
     <button class="btn" onclick="window.print()">Imprimir</button>
     <button class="btn" id="btnExport" onclick="exportData()">Exportar backup</button>
@@ -66,13 +82,17 @@
 <main>
   <div class="toolbar">
     <nav class="tabs">
-      <button class="tab active" id="tabMonths" onclick="showView('months')">Meses</button>
-      <button class="tab" id="tabDashboard" onclick="showView('dashboard')">Dashboard</button>
-      <button class="tab" id="tabReports" onclick="showView('reports')">Relatórios</button>
+      <button class="tab active" id="tabMonths" onclick="showView('months')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Meses</span></button>
+      <button class="tab" id="tabDashboard" onclick="showView('dashboard')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg><span>Dashboard</span></button>
+      <button class="tab" id="tabReports" onclick="showView('reports')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V20.5H7z"/><path d="M14 3.5v4h4M10 12h5M10 16h5"/></svg><span>Relatórios</span></button>
     </nav>
-    <div class="yearbox"><label for="year">ANO</label><input id="year" type="number" min="2000" max="2100" onchange="loadYear()"></div>
+    <div class="yearbox">
+      <button class="year-step" type="button" aria-label="Ano anterior" onclick="stepYear(-1)">‹</button>
+      <label for="year">ANO</label><input id="year" type="number" inputmode="numeric" min="2000" max="2100" onchange="loadYear()">
+      <button class="year-step" type="button" aria-label="Próximo ano" onclick="stepYear(1)">›</button>
+    </div>
     <button id="backMonth" class="btn" onclick="closeMonthView()">← TODOS OS MESES</button>
-    <button id="newTx" class="btn primary" onclick="openDialog(null)">＋ NOVO LANÇAMENTO</button>
+    <button id="newTx" class="btn primary" aria-label="Novo lançamento" onclick="openDialog(null)">＋ NOVO LANÇAMENTO</button>
   </div>
 
   <div id="connectionStatus" class="status loading"><span id="statusText">Conectando ao banco de dados…</span><span class="who" id="statusWho"></span></div>
@@ -126,7 +146,7 @@
     <label class="field"><span>Tipo</span><select id="type"><option value="in">Entrada</option><option value="out">Saída</option></select></label>
     <label class="field"><span>Data</span><input id="date" type="date" required></label>
     <label class="field"><span>Descrição</span><input id="description" type="text" maxlength="90" placeholder="Ex.: salário, mercado, aluguel" required></label>
-    <label class="field"><span>Valor (R$)</span><input id="amount" type="number" min="0.01" step="0.01" placeholder="0,00" inputmode="decimal" required></label>
+    <label class="field"><span>Valor (R$)</span><input id="amount" enterkeyhint="done" type="number" min="0.01" step="0.01" placeholder="0,00" inputmode="decimal" required></label>
     <label class="repeat-option" id="repeatOption" style="display:flex;align-items:center;gap:9px;padding:10px 0;font-size:13px"><input id="repeatNextMonth" type="checkbox" style="width:17px;height:17px;accent-color:#16834b"> Repetir também no próximo mês</label>
     <div class="modal-actions">
       <button type="button" class="btn" onclick="dialog.close()">Cancelar</button>
@@ -144,7 +164,7 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
