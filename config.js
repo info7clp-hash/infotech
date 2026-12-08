@@ -8,5 +8,5 @@
 // NUNCA coloque aqui a chave "service_role" ou "secret" (sb_secret_...).
 window.APP_CONFIG = {
   SUPABASE_URL: 'https://xnrcoihvsfcgxuqzytfw.supabase.co',
-  SUPABASE_ANON_KEY: 'COLE_AQUI_A_CHAVE_ANON'
+  SUPABASE_ANON_KEY: 'sb_publishable_Cle0pENlqw4fRHiD86LKxQ_jcCzXPmd'
 };
