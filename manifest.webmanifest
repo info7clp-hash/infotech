@@ -1,0 +1,13 @@
+{
+  "name": "Controle Financeiro",
+  "short_name": "Finanças",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e1e4e7",
+  "theme_color": "#626d77",
+  "icons": [
+    { "src": "assets/icone-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "assets/icone-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#626d77">
+<title>Controle Financeiro</title>
+<link rel="icon" type="image/png" href="assets/logo-info7.png">
+<link rel="apple-touch-icon" href="assets/icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="logged-out">
+
+<!-- ===== Tela de acesso ===== -->
+<section id="authScreen">
+  <div class="auth-card">
+    <div class="auth-head">
+      <img src="assets/logo-info7.png" alt="Logo Info7">
+      <div><h1>CONTROLE FINANCEIRO</h1><p>Entradas, saídas e saldo mensal em um só lugar</p></div>
+    </div>
+    <div class="auth-body">
+      <div id="authLoading"><p class="hint">Carregando…</p></div>
+
+      <form id="authForm" hidden>
+        <h2 id="authTitle">Entrar</h2>
+        <p class="hint" id="authHint">Use seu e-mail e senha para ver suas finanças.</p>
+        <label class="field"><span>E-mail</span><input id="authEmail" type="email" autocomplete="username" required></label>
+        <label class="field" id="authPassField"><span id="authPassLabel">Senha</span><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required></label>
+        <button class="btn primary" type="submit" id="authSubmit">Entrar</button>
+        <div class="auth-links">
+          <button type="button" class="linkbtn" id="authSwitch">Criar minha conta</button>
+          <button type="button" class="linkbtn" id="authForgot">Esqueci minha senha</button>
+        </div>
+      </form>
+
+      <div id="authConfig" class="auth-config" hidden>
+        <h2>Falta configurar o Supabase</h2>
+        <ol>
+          <li>Abra o arquivo <code>config.js</code>.</li>
+          <li>Cole a chave pública (<b>anon</b> ou <b>publishable</b>) do seu projeto em <code>SUPABASE_ANON_KEY</code>.</li>
+          <li>Rode o arquivo <code>supabase/schema.sql</code> no SQL Editor do Supabase.</li>
+        </ol>
+        <p class="hint" id="authConfigDetail"></p>
+      </div>
+
+      <p class="auth-msg" id="authMsg" role="alert"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== App ===== -->
+<header>
+  <div class="brand-title"><img class="app-logo" src="assets/logo-info7.png" alt="Logo Info7"><div><h1>CONTROLE FINANCEIRO</h1><p>Entradas, saídas e saldo mensal em um só lugar</p></div></div>
+  <div class="actions">
+    <button class="btn" id="themeToggle" onclick="toggleTheme()">🌙 Tema escuro</button>
+    <button class="btn" onclick="window.print()">Imprimir</button>
+    <button class="btn" id="btnExport" onclick="exportData()">Exportar backup</button>
+    <button class="btn" onclick="document.getElementById('importFile').click()">Importar backup</button>
+    <button class="btn" onclick="logout()">Sair</button>
+    <input id="importFile" type="file" accept="application/json,.json" hidden onchange="importData(event)">
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <nav class="tabs">
+      <button class="tab active" id="tabMonths" onclick="showView('months')">Meses</button>
+      <button class="tab" id="tabDashboard" onclick="showView('dashboard')">Dashboard</button>
+      <button class="tab" id="tabReports" onclick="showView('reports')">Relatórios</button>
+    </nav>
+    <div class="yearbox"><label for="year">ANO</label><input id="year" type="number" min="2000" max="2100" onchange="loadYear()"></div>
+    <button id="backMonth" class="btn" onclick="closeMonthView()">← TODOS OS MESES</button>
+    <button id="newTx" class="btn primary" onclick="openDialog(null)">＋ NOVO LANÇAMENTO</button>
+  </div>
+
+  <div id="connectionStatus" class="status loading"><span id="statusText">Conectando ao banco de dados…</span><span class="who" id="statusWho"></span></div>
+
+  <div class="summary">
+    <div class="sumcard in"><span>Total de entradas no ano</span><strong id="yearIn">R$ 0,00</strong></div>
+    <div class="sumcard out"><span>Total de saídas no ano</span><strong id="yearOut">R$ 0,00</strong></div>
+    <div class="sumcard"><span>Saldo do ano</span><strong id="yearBalance">R$ 0,00</strong></div>
+  </div>
+
+  <section id="viewMonths"><div class="months" id="months"></div></section>
+
+  <section id="viewDashboard" class="view-panel" hidden>
+    <div class="summary">
+      <div class="sumcard in"><span>Entradas no ano</span><strong id="dashIn">R$ 0,00</strong></div>
+      <div class="sumcard out"><span>Saídas no ano</span><strong id="dashOut">R$ 0,00</strong></div>
+      <div class="sumcard"><span>Resultado anual</span><strong id="dashBalance">R$ 0,00</strong></div>
+    </div>
+    <div class="panel">
+      <h2>Movimentação mensal</h2>
+      <div id="monthlyChart" class="chart"></div>
+      <div class="legend"><span><i class="legend-in"></i> Entradas</span><span><i class="legend-out"></i> Saídas</span></div>
+    </div>
+  </section>
+
+  <section id="viewReports" class="view-panel" hidden>
+    <div class="panel">
+      <div class="report-head"><h2>Relatório anual</h2><button class="btn" onclick="exportReport()">Exportar CSV</button></div>
+      <div class="table-wrap"><table class="report-table"><thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Saldo</th></tr></thead><tbody id="reportBody"></tbody><tfoot id="reportFoot"></tfoot></table></div>
+    </div>
+    <div class="panel">
+      <h2>Últimos lançamentos</h2>
+      <div class="table-wrap"><table class="report-table"><thead><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th>Status</th><th>Valor</th></tr></thead><tbody id="recentBody"></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <span class="footer-note">Seus lançamentos ficam salvos na nuvem e sincronizam entre computador e celular.</span>
+  <span class="footer-brand">
+    <span>Desenvolvido por <strong>Info7</strong></span>
+    <img class="logo-light" src="assets/logo-rodape-claro.webp" alt="Info7 Tecnologia e Segurança">
+    <img class="logo-dark" src="assets/logo-rodape-escuro.webp" alt="Info7 Tecnologia e Segurança">
+  </span>
+</footer>
+
+<dialog id="dialog">
+  <form class="modal" id="txForm" onsubmit="saveTx(event)">
+    <h3 id="modalTitle">Novo lançamento</h3>
+    <input type="hidden" id="txId">
+    <label class="field"><span>Tipo</span><select id="type"><option value="in">Entrada</option><option value="out">Saída</option></select></label>
+    <label class="field"><span>Data</span><input id="date" type="date" required></label>
+    <label class="field"><span>Descrição</span><input id="description" type="text" maxlength="90" placeholder="Ex.: salário, mercado, aluguel" required></label>
+    <label class="field"><span>Valor (R$)</span><input id="amount" type="number" min="0.01" step="0.01" placeholder="0,00" inputmode="decimal" required></label>
+    <label class="repeat-option" id="repeatOption" style="display:flex;align-items:center;gap:9px;padding:10px 0;font-size:13px"><input id="repeatNextMonth" type="checkbox" style="width:17px;height:17px;accent-color:#16834b"> Repetir também no próximo mês</label>
+    <div class="modal-actions">
+      <button type="button" class="btn" onclick="dialog.close()">Cancelar</button>
+      <button class="btn primary" type="submit" id="saveBtn">Salvar lançamento</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
