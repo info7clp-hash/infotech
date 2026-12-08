@@ -44,6 +44,28 @@ function toast(msg, isError) {
   toastTimer = setTimeout(() => { t.className = ''; }, isError ? 5000 : 2200);
 }
 
+/* Carregamento com o logo girando. Aceita chamadas aninhadas; ao terminar espera
+   um instante antes de sumir, para não piscar quando uma ação emenda na outra. */
+let loadingCount = 0, loaderHideTimer;
+function startLoading(text) {
+  loadingCount++;
+  clearTimeout(loaderHideTimer);
+  $('loaderText').textContent = text || 'Carregando…';
+  const l = $('loader');
+  if (!l.open) l.showModal();
+}
+function stopLoading() {
+  loadingCount = Math.max(0, loadingCount - 1);
+  if (loadingCount) return;
+  clearTimeout(loaderHideTimer);
+  loaderHideTimer = setTimeout(() => { if (!loadingCount && $('loader').open) $('loader').close(); }, 150);
+}
+async function withLoading(text, fn) {
+  startLoading(text);
+  try { return await fn(); } finally { stopLoading(); }
+}
+$('loader').addEventListener('cancel', e => e.preventDefault()); // Esc não fecha
+
 function friendlyError(err) {
   const m = String((err && err.message) || err || 'erro desconhecido');
   if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(m)) return 'sem conexão com a internet';
@@ -154,6 +176,7 @@ $('authForm').addEventListener('submit', async e => {
   const password = $('authPassword').value;
   const btn = $('authSubmit');
   btn.disabled = true;
+  startLoading({ login: 'Entrando…', signup: 'Criando conta…', forgot: 'Enviando link…', newpass: 'Salvando senha…' }[authMode]);
   try {
     if (authMode === 'login') {
       const { error } = await sb.auth.signInWithPassword({ email, password });
@@ -181,6 +204,7 @@ $('authForm').addEventListener('submit', async e => {
     authMsg(friendlyAuthError(err), 'error');
   } finally {
     btn.disabled = false;
+    stopLoading();
   }
 });
 
@@ -205,8 +229,10 @@ function leaveApp() {
 }
 
 async function logout() {
-  const { error } = await sb.auth.signOut();
-  if (error) await sb.auth.signOut({ scope: 'local' });
+  await withLoading('Saindo…', async () => {
+    const { error } = await sb.auth.signOut();
+    if (error) await sb.auth.signOut({ scope: 'local' });
+  });
 }
 
 /* ---------------- Banco de dados ---------------- */
@@ -226,7 +252,10 @@ async function loadYear(silent) {
   if (!session) return;
   const year = currentYear();
   const seq = ++loadSeq;
-  if (!silent) setStatus('loading', 'Carregando lançamentos de ' + year + '…');
+  if (!silent) {
+    setStatus('loading', 'Carregando lançamentos de ' + year + '…');
+    startLoading('Carregando ' + year + '…');
+  }
   try {
     const rows = await fetchAll(() => sb.from('lancamentos').select(COLS)
       .gte('data', year + '-01-01').lte('data', year + '-12-31')
@@ -240,6 +269,8 @@ async function loadYear(silent) {
   } catch (err) {
     if (seq !== loadSeq) return;
     setStatus('error', 'Erro ao carregar: ' + friendlyError(err));
+  } finally {
+    if (!silent) stopLoading();
   }
 }
 
@@ -315,6 +346,7 @@ async function saveTx(e) {
   if (!(amount > 0)) { toast('Informe um valor maior que zero.', true); return; }
   const btn = $('saveBtn');
   btn.disabled = true;
+  startLoading('Salvando…');
   try {
     if (id) {
       const { data, error } = await sb.from('lancamentos')
@@ -336,6 +368,7 @@ async function saveTx(e) {
     toast('Não foi possível salvar: ' + friendlyError(err), true);
   } finally {
     btn.disabled = false;
+    stopLoading();
   }
 }
 
@@ -354,7 +387,7 @@ async function togglePaid(id) {
 
 async function removeTx(id) {
   if (!confirm('Excluir este lançamento?')) return;
-  const { error } = await sb.from('lancamentos').delete().eq('id', id);
+  const { error } = await withLoading('Excluindo…', () => sb.from('lancamentos').delete().eq('id', id));
   if (error) { toast('Não foi possível excluir: ' + friendlyError(error), true); return; }
   removeLocal(id);
   render();
@@ -438,6 +471,7 @@ function exportReport() {
 async function exportData() {
   const btn = $('btnExport');
   btn.disabled = true;
+  startLoading('Gerando backup…');
   try {
     const rows = await fetchAll(() => sb.from('lancamentos').select(COLS).order('data').order('id'));
     const items = rows.map(fromRow);
@@ -448,6 +482,7 @@ async function exportData() {
     toast('Erro ao exportar: ' + friendlyError(err), true);
   } finally {
     btn.disabled = false;
+    stopLoading();
   }
 }
 
@@ -483,10 +518,15 @@ function importData(e) {
     if (bad) msg += `\n\n${bad} linha(s) inválida(s) serão ignoradas.`;
     if (!confirm(msg)) return;
     setStatus('loading', 'Importando backup…');
-    const { data, error } = await sb.rpc('substituir_lancamentos', { itens: items });
-    if (error) { setStatus('error', 'Erro ao importar: ' + friendlyError(error)); return; }
-    await loadYear();
-    toast((data ?? items.length) + ' lançamentos importados');
+    startLoading('Importando backup…');
+    try {
+      const { data, error } = await sb.rpc('substituir_lancamentos', { itens: items });
+      if (error) { setStatus('error', 'Erro ao importar: ' + friendlyError(error)); return; }
+      await loadYear();
+      toast((data ?? items.length) + ' lançamentos importados');
+    } finally {
+      stopLoading();
+    }
   };
   reader.readAsText(file);
 }
@@ -508,7 +548,10 @@ if (problem) {
   sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
+  startLoading('Carregando…'); // até saber se já existe sessão
+  let booting = true;
   sb.auth.onAuthStateChange((event, s) => {
+    if (booting) { booting = false; stopLoading(); }
     if (event === 'PASSWORD_RECOVERY') {
       recovering = true;
       session = s;

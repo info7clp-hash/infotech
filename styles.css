@@ -565,3 +565,16 @@ body.dark-theme .auth-msg.ok{background:#214b3a;color:#bce8cd}
 #toast.error{background:#9a2f27}
 
 @media print{.status,#toast{display:none!important}}
+
+/* Carregamento: logo Info7 girando */
+#loader{border:0;padding:0;margin:0;background:transparent;width:100vw;height:100vh;max-width:none;max-height:none;display:none}
+#loader[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;animation:loaderFade .18s ease-out}
+#loader::backdrop{background:rgba(225,228,231,.78);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+#loader img{width:104px;height:104px;padding:14px;box-sizing:border-box;border-radius:50%;background:#4f5b66;object-fit:contain;animation:loaderSpin 1s linear infinite;box-shadow:0 8px 22px rgba(23,32,43,.3)}
+body.dark-theme #loader img{background:#2b4865}
+#loader span{font-size:14px;font-weight:800;letter-spacing:.4px;color:#343b43;text-transform:uppercase}
+body.dark-theme #loader::backdrop{background:rgba(16,28,43,.8)}
+body.dark-theme #loader span{color:#e6edf5}
+@keyframes loaderSpin{to{transform:rotate(360deg)}}
+@keyframes loaderFade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#loader img{animation-duration:2.4s}}
