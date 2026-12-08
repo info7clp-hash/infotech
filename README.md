@@ -36,10 +36,17 @@ No Supabase: **Authentication → URL Configuration**:
 
 Isso faz os links de confirmação de e-mail e de "esqueci minha senha" voltarem para o app.
 
-### 4. Criar sua conta e fechar a porta
-1. Abra o app e clique em **Criar minha conta** (ou crie em **Authentication → Users → Add user**).
-2. Depois que sua conta existir, desative novos cadastros em **Authentication → Sign In / Providers → Allow new users to sign up** (desligado).
-   Assim ninguém mais consegue criar conta no seu app.
+### 4. Contas: cada pessoa com as próprias finanças
+Qualquer pessoa pode abrir o app e clicar em **Criar minha conta**. Cada conta tem suas finanças **totalmente separadas**:
+todos os lançamentos ficam na mesma tabela, mas cada linha guarda o dono (`user_id`) e as regras de segurança
+(Row Level Security) do `schema.sql` só deixam cada usuário ver, criar, alterar, excluir e importar os **próprios** lançamentos.
+Nem quem tem a chave pública consegue ler os dados de outra pessoa.
+
+- A conta é confirmada por e-mail antes do primeiro acesso.
+- O envio de e-mails padrão do Supabase tem limite baixo (poucos por hora). Se muita gente for se cadastrar,
+  configure um SMTP próprio em **Authentication → Emails → SMTP Settings**.
+- Para impedir novos cadastros no futuro: **Authentication → Sign In / Providers → Allow new users to sign up** (desligado).
+- Excluir um usuário em **Authentication → Users** apaga também todos os lançamentos dele.
 
 ### 5. Publicar no GitHub Pages
 No GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `(root)`**.
